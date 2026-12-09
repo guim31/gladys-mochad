@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
 ### Added
 
 - X10 modules through mochad (CM15A, CM15Pro, CM19A), declared in one
@@ -28,3 +30,6 @@ the notes of the version's GitHub Release.
 - The "X10" dashboard widget, with "All lights off" buttons per house code.
 - A "Test the connection" action, automatic reconnection to mochad,
   documentation in English, French, German and Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-mochad/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-mochad/releases/tag/v1.0.0
