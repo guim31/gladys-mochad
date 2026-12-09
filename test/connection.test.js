@@ -67,3 +67,32 @@ test('stop: no more attempts', async () => {
   assert.equal(connection.socket, null);
   assert.equal(connection.retryTimer, null);
 });
+
+test('a port that accepts but never answers: closed after the delay, retried', async (t) => {
+  const net = await import('node:net');
+  const sockets = [];
+  const server = net.createServer((socket) => sockets.push(socket)); // never answers
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const connection = new MochadConnection({
+    host: '127.0.0.1',
+    port: server.address().port,
+    timings: { ...TIMINGS, connectTimeout: 100 },
+  });
+  t.after(async () => {
+    connection.stop();
+    sockets.forEach((socket) => socket.destroy());
+    await new Promise((resolve) => server.close(resolve));
+  });
+  const downs = [];
+  connection.on('down', (error) => downs.push(error.message));
+  connection.on('open', () => connection.send(['st']));
+  connection.start();
+  await until(() => downs.length >= 2, 3000);
+  assert.match(downs[0], /did not answer/);
+  assert.equal(connection.ready, false);
+  // "Test the connection" on an open but silent socket opens a new one.
+  await until(() => connection.connected);
+  const before = sockets.length;
+  connection.retryNow();
+  await until(() => sockets.length > before);
+});

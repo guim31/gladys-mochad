@@ -53,6 +53,8 @@ The full guide: [docs/en.md](docs/en.md) ([français](docs/fr.md), [Deutsch](doc
 - The extended preset dim (`xdim`) uses 64 levels (0 to 63), the X10 extended code; modules that do
   not support it ignore it.
 - Radio modules (`rf`) only get on and off: X10 radio has no addressed dim level.
+- A module switched while mochad was unreachable keeps its former state until its next X10 event
+  (mochad's own record is too coarse to overwrite a known state).
 - Security sensors appear once they have transmitted.
 
 ## Development

@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, flush } from './helpers/world.js';
+import { createWorld, flush, until } from './helpers/world.js';
 
 const failure = (ack, pattern) => {
   assert.equal(ack.success, false);
@@ -78,4 +78,25 @@ test('test_connection: no host, mochad down, modules not understood', async (t) 
   const typo = await createWorld({ config: { modules: 'A1 light, A2 lamp' } });
   t.after(() => typo.stop());
   failure(await typo.fake.action('test_connection', {}), /A2 lamp/);
+});
+
+test('test_connection on a mochad that accepts but never answers: red, and a new socket tried', async (t) => {
+  const net = await import('node:net');
+  let accepted = 0;
+  const sockets = [];
+  const server = net.createServer((socket) => {
+    accepted += 1;
+    sockets.push(socket);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    sockets.forEach((socket) => socket.destroy());
+    await new Promise((resolve) => server.close(resolve));
+  });
+  const world = await createWorld({ mochad: false, config: { port: server.address().port } });
+  t.after(() => world.stop());
+  await until(() => accepted === 1);
+  failure(await world.fake.action('test_connection', {}), /ne répond pas/);
+  assert.ok(accepted >= 2, 'a new socket was tried');
+  await until(() => world.fake.connectionStatus?.connected === false, 3000);
 });

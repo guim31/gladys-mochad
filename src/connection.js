@@ -65,10 +65,22 @@ export class MochadConnection extends EventEmitter {
     this.ready = false;
   }
 
-  /** Skips the remaining delay and tries now (the user asked for a test). */
+  /**
+   * Skips the remaining delay and tries now (the user asked for a test). A
+   * socket open but still silent is replaced by a new one.
+   */
   retryNow() {
-    if (this.stopped || this.connected || this.socket) {
+    if (this.stopped || this.ready) {
       return;
+    }
+    if (this.socket) {
+      if (!this.connected) {
+        return; // connecting: its own timeout applies
+      }
+      const silent = this.socket;
+      this.socket = null; // its 'close' is then ignored
+      this.connected = false;
+      silent.destroy();
     }
     clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -105,7 +117,9 @@ export class MochadConnection extends EventEmitter {
     socket.setTimeout(this.timings.connectTimeout);
     socket.once('connect', () => {
       settled = true;
-      socket.setTimeout(0);
+      // The timeout stays armed until mochad's first line (receive): a mochad
+      // that accepts but never answers (past its 32 clients it keeps the
+      // socket without serving it, or stuck on USB) is closed and retried.
       socket.setNoDelay(true);
       // mochad says nothing while the house is quiet: keep-alive detects a
       // host that went away without closing.
@@ -114,9 +128,11 @@ export class MochadConnection extends EventEmitter {
       this.emit('open');
     });
     socket.on('data', (chunk) => this.receive(chunk));
-    socket.once('timeout', () => {
+    socket.on('timeout', () => {
       if (!settled) {
         socket.destroy(new Error(`connection timed out after ${this.timings.connectTimeout} ms`));
+      } else if (!this.ready) {
+        socket.destroy(new Error(`mochad did not answer in ${this.timings.connectTimeout} ms`));
       }
     });
     socket.on('error', () => {}); // 'close' follows, with the error
@@ -153,6 +169,7 @@ export class MochadConnection extends EventEmitter {
     if (!this.ready) {
       this.ready = true;
       this.attempt = 0;
+      this.socket?.setTimeout(0);
       this.emit('up');
     }
     this.buffer += chunk;

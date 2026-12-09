@@ -160,5 +160,7 @@ The address may be any module, declared or not (A1 to P16), or a house code alon
 - The brightness of a `light` module is an estimate built from the steps sent.
 - A radio dim or bright from a remote is counted for a lamp through the CM15A repeater (the
   power line copy mochad sends); with a CM19A, it is not counted.
+- A module switched while mochad was unreachable keeps its former state in Gladys until its next
+  X10 event.
 - Security sensors are discovered when they transmit, not before.
 - Not affiliated with X10 or with the authors of mochad.

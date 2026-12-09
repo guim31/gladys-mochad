@@ -166,5 +166,7 @@ n'importe quel module, déclaré ou non (A1 à P16), ou un code maison seul (A �
 - La luminosité d'un module `light` est une estimation tirée des crans envoyés.
 - Une variation radio d'une télécommande est comptée pour une lampe grâce au répéteur du CM15A (la
   copie courant porteur que mochad envoie) ; avec un CM19A, elle ne l'est pas.
+- Un module commuté pendant une coupure avec mochad garde son ancien état dans Gladys jusqu'à son
+  prochain événement X10.
 - Les détecteurs de sécurité sont découverts quand ils émettent, pas avant.
 - Sans lien avec X10 ni avec les auteurs de mochad.

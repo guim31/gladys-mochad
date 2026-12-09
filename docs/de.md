@@ -166,5 +166,7 @@ per Funk für an, aus, dunkler und heller.
 - Die Helligkeit eines `light`-Moduls ist eine Schätzung aus den gesendeten Stufen.
 - Ein Funk-Dimmen einer Fernbedienung wird für eine Lampe über den Repeater des CM15A gezählt (die
   Stromleitungskopie, die mochad sendet); mit einem CM19A nicht.
+- Ein Modul, das geschaltet wurde, während mochad nicht erreichbar war, behält in Gladys seinen
+  alten Zustand bis zu seinem nächsten X10-Ereignis.
 - Sicherheitsmelder werden erkannt, wenn sie senden, nicht vorher.
 - Nicht verbunden mit X10 oder den Autoren von mochad.

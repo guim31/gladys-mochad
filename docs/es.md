@@ -167,5 +167,7 @@ Enviado por la corriente portadora, o por radio para encender, apagar, atenuar y
 - El brillo de un módulo `light` es una estimación a partir de los pasos enviados.
 - Una atenuación por radio de un mando se cuenta para una lámpara gracias al repetidor del CM15A (la
   copia por corriente portadora que envía mochad); con un CM19A, no.
+- Un módulo conmutado mientras mochad no estaba accesible conserva su estado anterior en Gladys
+  hasta su siguiente evento X10.
 - Los detectores de seguridad se descubren cuando emiten, no antes.
 - Sin relación con X10 ni con los autores de mochad.
