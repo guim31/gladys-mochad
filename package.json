@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
+  "name": "gladys-mochad",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "X10 modules, sensors and remotes in Gladys Assistant through mochad (CM15A, CM19A).",
   "type": "module",
   "main": "index.js",
   "scripts": {

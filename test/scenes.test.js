@@ -1,93 +1,81 @@
+// -----------------------------------------------------------------------------
+// The configuration action and the scene action: a success resolves (green in
+// Gladys), every failure throws its four-language message (red).
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { DEVICE_BLUEPRINTS } from '../src/devices/index.js';
-import { MOTION_DETECTED_TRIGGER, motionSensor } from '../src/devices/motionSensor.js';
-import { SCENE_ACTIONS } from '../src/scenes.js';
-import { normalizeConfig } from '../src/config.js';
+import { createWorld, flush } from './helpers/world.js';
 
-const manifest = JSON.parse(
-  await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
-);
-const config = normalizeConfig();
-
-const declarationOf = (list, key) => manifest[list].find((entry) => entry.key === key);
-const keysOf = (list) => (list ?? []).map((entry) => entry.key);
-const deviceIdOf = (gladys, key) =>
-  DEVICE_BLUEPRINTS.find((bp) => bp.key === key).deviceExternalId(gladys);
-
-// Let the async interval callback run to completion.
-const flush = () => new Promise((resolve) => setImmediate(resolve));
-
-test('the motion sensor fires one motion_detected event per detection, none on the clear', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
-  const gladys = createFakeGladys();
-  const stopPush = motionSensor.startPush(gladys, config);
-  try {
-    t.mock.timers.tick(60_000);
-    await flush();
-    assert.equal(gladys.fake.sceneEvents.length, 1, 'one detection, one event');
-    assert.equal(gladys.fake.sceneEvents[0].key, MOTION_DETECTED_TRIGGER);
-    assert.equal(gladys.fake.states.at(-1).state, 1, 'the state is still published');
-
-    t.mock.timers.tick(10_000);
-    await flush();
-    assert.equal(gladys.fake.states.at(-1).state, 0, 'the detection is cleared');
-    assert.equal(gladys.fake.sceneEvents.length, 1, 'the clear fires no event');
-  } finally {
-    stopPush();
+const failure = (ack, pattern) => {
+  assert.equal(ack.success, false);
+  assert.match(ack.error.fr, pattern);
+  for (const lang of ['en', 'de', 'es']) {
+    assert.ok(ack.error[lang], lang);
   }
+};
+
+test('send_command: on, steps, extended dim, a whole house code', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  const send = (fields) => world.fake.sceneAction('send_command', fields);
+  assert.equal((await send({ address: 'e7', command: 'on' })).success, true);
+  assert.equal((await send({ address: 'E7', command: 'dim', steps: 5 })).success, true);
+  assert.equal((await send({ address: 'E7', command: 'bright' })).success, true);
+  assert.equal((await send({ address: 'E7', command: 'xdim', brightness: '50' })).success, true);
+  assert.equal((await send({ address: 'E', command: 'all_lights_off' })).success, true);
+  assert.equal((await send({ address: 'E7', command: 'off', protocol: 'rf' })).success, true);
+  await flush(world);
+  assert.deepEqual(world.mochad.received.slice(1), [
+    'pl e7 on',
+    'pl e7 dim 5',
+    'pl e7 bright 1',
+    'pl e7 xdim 32',
+    'pl e all_lights_off',
+    'rf e7 off',
+  ]);
 });
 
-test('motion_detected data only carries keys the trigger declares', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
-  const gladys = createFakeGladys();
-  const stopPush = motionSensor.startPush(gladys, config);
-  try {
-    t.mock.timers.tick(60_000);
-    await flush();
-  } finally {
-    stopPush();
-  }
-  const [{ data }] = gladys.fake.sceneEvents;
-  const trigger = declarationOf('scene_triggers', MOTION_DETECTED_TRIGGER);
-  // The core keeps the `fields` keys (filters) and the `variables` keys
-  // (exposed to the scene): any other key would be silently dropped.
-  const declared = [...keysOf(trigger.fields), ...keysOf(trigger.variables)];
-  for (const [key, value] of Object.entries(data)) {
-    assert.ok(declared.includes(key), `data.${key} is not declared, the core would drop it`);
-    assert.ok(value === null || typeof value !== 'object', `data.${key} must be a primitive`);
-  }
-  // A `"source": "devices"` filter stores a device external_id.
-  assert.equal(data.device, deviceIdOf(gladys, 'motion-sensor'));
-  const targets = trigger.fields.find((field) => field.key === 'target').options;
-  assert.ok(
-    targets.some((option) => option.value === data.target),
-    `data.target "${data.target}" must be one of the filter options`,
+test('send_command: the failures are red, with the reason', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  const send = (fields) => world.fake.sceneAction('send_command', fields);
+  failure(await send({ address: 'Q3', command: 'on' }), /n'est pas une adresse X10/);
+  failure(await send({ address: 'A', command: 'on' }), /adresse d'un module/);
+  failure(await send({ address: 'A1', command: 'xdim', protocol: 'rf' }), /Par radio/);
+  failure(await send({ address: 'A', command: 'all_units_off', protocol: 'rf' }), /Par radio/);
+  await world.mochad.stop();
+  await flush(world);
+  failure(await send({ address: 'A1', command: 'on' }), /ne répond pas/);
+});
+
+test('test_connection: counts, and the Discover tab is filled', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  world.mochad.inject('Rx RFSEC Addr: 4F:A2:80 Func: Contact_alert_min_DS10A');
+  await flush(world);
+  const ack = await world.fake.action('test_connection', {});
+  assert.equal(ack.success, true, JSON.stringify(ack.error));
+  assert.match(
+    ack.data.message.fr,
+    /^Connecté à mochad \(127\.0\.0\.1:\d+\)\. 6 module\(s\) déclaré\(s\), 1 appareil/,
   );
+  assert.equal(ack.data.message.en.startsWith('Connected to mochad'), true);
 });
 
-test('identify_device signals the chosen device and returns the declared outputs', async () => {
-  const gladys = createFakeGladys();
-  const outputs = await SCENE_ACTIONS.identify_device(gladys, {
-    fields: { device: deviceIdOf(gladys, 'light') },
-    config,
-  });
-  assert.deepEqual(outputs, { signalled: true });
-  const declared = keysOf(declarationOf('scene_actions', 'identify_device').outputs);
-  for (const key of Object.keys(outputs)) {
-    assert.ok(declared.includes(key), `output "${key}" is not declared, the core would drop it`);
-  }
-});
+test('test_connection: no host, mochad down, modules not understood', async (t) => {
+  const none = await createWorld({ config: { host: '' } });
+  t.after(() => none.stop());
+  failure(await none.fake.action('test_connection', {}), /Saisissez l'adresse/);
 
-test('identify_device reports a device that cannot signal itself through its output', async () => {
-  // Not a failure: a scene action is never a condition, the scene author
-  // gates the following actions on the output instead.
-  const gladys = createFakeGladys();
-  const outputs = await SCENE_ACTIONS.identify_device(gladys, {
-    fields: { device: deviceIdOf(gladys, 'weather-station') },
-    config,
-  });
-  assert.deepEqual(outputs, { signalled: false });
+  const down = await createWorld({ mochad: false, config: { port: 9 } });
+  t.after(() => down.stop());
+  failure(
+    await down.fake.action('test_connection', {}),
+    /ne répond pas à l'adresse 127\.0\.0\.1:9/,
+  );
+
+  const typo = await createWorld({ config: { modules: 'A1 light, A2 lamp' } });
+  t.after(() => typo.stop());
+  failure(await typo.fake.action('test_connection', {}), /A2 lamp/);
 });

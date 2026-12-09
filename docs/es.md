@@ -1,0 +1,171 @@
+# Mochad (X10)
+
+Controle sus módulos X10 desde Gladys y reciba sus detectores y mandos X10, a través de
+[mochad](https://sourceforge.net/projects/mochad/), el servicio libre para los controladores USB X10
+**CM15A**, **CM15Pro** y **CM19A**. Módulos de lámpara (encendido/apagado y brillo), módulos de
+aparato, detectores de movimiento Hawkeye, detectores de seguridad X10 de movimiento y de
+puerta/ventana (MS10A, DS10A, DS12A, SP554A), mandos de seguridad (KR10A, KR15A, SH624) y cualquier
+mando o control de pared X10. Todo se queda en su red local.
+
+> **Desarrollada sin el hardware: sus comentarios son bienvenidos.** La integración está cubierta
+> por pruebas automáticas frente a un mochad simulado que escribe las líneas exactas del real
+> (formatos tomados del código fuente de mochad y de su documentación), pero aún no ha funcionado
+> con un CM15A o CM19A real. Cuéntenos en el foro de Gladys cómo funciona con sus módulos.
+
+## Qué obtiene
+
+- **Un dispositivo Gladys por cada módulo X10 declarado**: un interruptor para un módulo de
+  aparato, una luz con su brillo para un módulo de lámpara, un detector de movimiento para un
+  Hawkeye.
+- **Detectores y mandos de seguridad descubiertos automáticamente**: en cuanto un detector de
+  seguridad X10 emite, aparece en la pestaña Descubrir: movimiento (con batería baja), puerta/ventana
+  (abierta o cerrada, batería baja, sabotaje), mando de seguridad (última tecla pulsada).
+- **Mandos y controles de pared**: una dirección X10 oída por radio o por la corriente portadora
+  que no es uno de sus módulos aparece como un dispositivo «Mando X10» cuyo botón indica encender,
+  apagar, atenuar y aumentar.
+- **Un widget del panel**: mochad en línea o no, los módulos encendidos, una fila por dispositivo y
+  un botón «Apagar todo» por código de casa.
+- **Dos disparadores de escena**: cualquier comando X10 recibido (filtro por código de casa, unidad,
+  comando) y una tecla de un mando de seguridad.
+- **Una acción de escena**: enviar cualquier comando X10 a cualquier dirección.
+
+## Requisitos
+
+- Un controlador X10 **CM15A**, **CM15Pro** (corriente portadora y radio) o **CM19A** (solo radio),
+  conectado por USB a un ordenador de su red (basta con una Raspberry Pi).
+- **mochad** instalado y en marcha en ese ordenador. Escucha en el puerto TCP **1099**. Hay paquetes
+  para varias distribuciones e imágenes Docker listas para usar; el CM15A no debe estar ocupado por
+  otro programa al mismo tiempo.
+- El ordenador de Gladys debe alcanzar ese ordenador en el puerto 1099 (misma red, sin cortafuegos
+  entre ambos). mochad no tiene contraseña: no exponga su puerto a Internet.
+
+## Configuración
+
+### Instalar mochad
+
+Instale mochad en el ordenador donde está conectado el controlador y compruebe que responde: desde
+otro ordenador, `nc <dirección> 1099` muestra el tráfico X10. Pulse un botón de un mando X10:
+aparece una línea como `Rx RF HouseUnit: A1 Func: On`.
+
+### Ajustes
+
+En Gladys, abra **Integraciones → Mochad (X10)** y rellene:
+
+| Ajuste                         | Significado                                                               |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| Dirección del ordenador mochad | Dirección IP o nombre del ordenador que ejecuta mochad.                   |
+| Puerto                         | 1099 salvo que lo haya cambiado.                                          |
+| Módulos X10                    | Una entrada por módulo, separadas por comas (ver abajo).                  |
+| Idioma de los nombres          | Nombres de los nuevos dispositivos y funciones, e idioma de los mensajes. |
+
+Cada entrada de módulo es una **dirección X10** (código de casa de A a P, unidad de 1 a 16) seguida
+de su **tipo**, y de `rf` cuando hay que alcanzarlo por radio:
+
+| Tipo                   | Módulo                                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| `switch` (por defecto) | Módulo de aparato (AM466, AM486…): encendido/apagado.                                         |
+| `light`                | Módulo de lámpara (LM465…): encendido/apagado y brillo, por pasos relativos.                  |
+| `xdim`                 | Módulo de lámpara con atenuación extendida (LM14A, módulos bidireccionales): brillo absoluto. |
+| `motion`               | Detector de movimiento Hawkeye (MS14A, MS16A) que emite códigos estándar.                     |
+
+Ejemplo: `A1 light, A2 switch, B3 xdim, C1 switch rf, D5 motion`. Sin `rf`, los comandos salen por la
+corriente portadora (CM15A). Con un CM19A, añada `rf` a cada módulo. Una entrada no entendida se
+ignora, y la acción «Probar la conexión» la nombra.
+
+Después ejecute **Probar la conexión**: se conecta a mochad, lee el estado que conoce y enumera sus
+dispositivos en la pestaña Descubrir.
+
+### Añadir sus dispositivos
+
+Abra la pestaña **Descubrir** y añada los dispositivos que desee. Los detectores y mandos de
+seguridad aparecen allí una vez que han emitido: abra una puerta, pase delante de un detector, pulse
+una tecla del mando y actualice la lista.
+
+## Dispositivos
+
+### Módulos de aparato
+
+Un interruptor: encendido y apagado. X10 es un protocolo de un solo sentido: Gladys muestra el estado
+enviado u oído en la corriente portadora por la integración, no una confirmación del módulo.
+
+### Módulos de lámpara
+
+Una luz con su brillo (0 a 100 %). Un módulo `light` se atenúa por pasos relativos (31 pasos de pleno
+a apagado): encendido desde apagado, un módulo de lámpara X10 vuelve a pleno brillo, y luego la
+integración envía los pasos hacia el nivel pedido. Un módulo `xdim` recibe el nivel mismo (64
+niveles). Por radio (`rf`), solo encendido y apagado.
+
+### Detectores de movimiento
+
+Un Hawkeye (tipo `motion`) envía «On» a la dirección configurada en él cuando ve movimiento, y «Off»
+un poco después. Un detector de movimiento de seguridad X10 (MS10A, SP554A) se descubre con su
+primera trama: movimiento detectado o no, y batería baja (MS10A).
+
+### Detectores de puerta y ventana
+
+DS10A y DS12A: abierto o cerrado (Gladys guarda 0 para abierto, 1 para cerrado), batería baja y
+sabotaje (tapa abierta, DS12A).
+
+### Mandos de seguridad y mandos
+
+Un mando de seguridad (KR10A, KR15A, consola SH624) muestra su última tecla: armar (ausente o en
+casa), desarmar, luces encendidas, luces apagadas, pánico. Cualquier otro emisor X10 oído en una
+dirección que no es un módulo declarado (palm pad, mini controlador, interruptor de pared) es un
+dispositivo «Mando X10»: su botón indica 7 (encender), 8 (apagar), 9 (atenuar) o 10 (aumentar) en
+cada pulsación.
+
+## Widget del panel
+
+El widget **X10** muestra si mochad está en línea, cuántos módulos están encendidos, una fila por
+dispositivo (estado, brillo, abierto o cerrado, movimiento, batería baja, última tecla) y un botón
+**Apagar todo** por código de casa de sus módulos de lámpara. Ajustes: los dispositivos mostrados
+(por defecto, los dispositivos añadidos) y una opción para ocultar los botones.
+
+## Disparadores de escena
+
+- **Comando X10 recibido**: el controlador ha recibido un comando X10 (de un mando, un interruptor
+  de pared, un detector u otro controlador). Filtros opcionales: código de casa, unidad, comando.
+  Variables: dirección, código de casa, unidad, comando, recibido por (`pl` o `rf`). Los comandos
+  enviados por la propia Gladys no lo disparan.
+- **Mando de seguridad X10 pulsado**: una tecla de un mando de seguridad. Filtros opcionales: el
+  mando, la tecla. Variables: nombre del dispositivo, tecla.
+
+## Acciones de escena
+
+**Enviar un comando X10**: encender, apagar, atenuar o aumentar algunos pasos (1 a 31), fijar el
+nivel de un módulo de atenuación extendida (0 a 100 %), o todas las luces encendidas, todas las luces
+apagadas, todos los módulos apagados para todo un código de casa. La dirección puede ser cualquier
+módulo, declarado o no (A1 a P16), o solo un código de casa (A a P) para los comandos «todos».
+Enviado por la corriente portadora, o por radio para encender, apagar, atenuar y aumentar.
+
+## Ejemplos de escenas
+
+- Un mando KR10A: «Desarmar» detiene su escena de alarma, «Pánico» enciende todas las luces con
+  «Todas las luces encendidas».
+- Un botón de palm pad en B1 lanza una escena de Gladys, sin ningún módulo X10 en B1.
+- Un DS10A en la puerta de entrada: cuando se abre de noche, encender la lámpara del recibidor.
+- Al salir de casa: «Todos los módulos apagados» en el código de casa A.
+
+## Solución de problemas
+
+- **«mochad no responde»**: compruebe que mochad está en marcha (`nc <dirección> 1099` desde otro
+  ordenador), la dirección y el puerto. La integración lo reintenta sola, cada vez más despacio hasta
+  una vez por minuto.
+- **Un módulo no reacciona**: compruebe su código de casa y su unidad (las ruedas del módulo), y que
+  el módulo y el CM15A están en la misma fase eléctrica. La corriente portadora X10 es sensible a
+  las interferencias.
+- **Un detector de seguridad no aparece**: debe emitir una vez (abrir la puerta, pasar por delante),
+  y el controlador debe recibirlo: el CM15A y el CM19A reciben las tramas de seguridad X10, no todos
+  los demás modelos.
+- **El brillo se desvía**: los módulos de lámpara estándar solo conocen pasos relativos; apague y
+  vuelva a encender la lámpara para empezar de nuevo desde pleno brillo.
+
+## Límites
+
+- X10 es de un solo sentido: ningún módulo confirma un comando, los estados son los enviados u
+  oídos.
+- El brillo de un módulo `light` es una estimación a partir de los pasos enviados.
+- Una atenuación por radio de un mando se cuenta para una lámpara gracias al repetidor del CM15A (la
+  copia por corriente portadora que envía mochad); con un CM19A, no.
+- Los detectores de seguridad se descubren cuando emiten, no antes.
+- Sin relación con X10 ni con los autores de mochad.
