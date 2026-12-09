@@ -28,6 +28,7 @@ import { ActionFailure, ERRORS, REPORTS, STATUS, localized } from './messages.js
 import { ProblemLog } from './problems.js';
 import {
   DIM_STEPS,
+  FULL_RANGE_STEPS,
   STATUS_COMMAND,
   XDIM_MAX,
   createLineParser,
@@ -67,7 +68,7 @@ const ACTION_WAIT_MS = 5000;
 
 const LIGHT_TYPES = new Set(['light', 'xdim']);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const stepsToPercent = (steps) => (steps * 100) / DIM_STEPS;
+const stepsToPercent = (steps) => (steps * 100) / FULL_RANGE_STEPS;
 
 export class Hub {
   /**
@@ -106,7 +107,7 @@ export class Hub {
   }
 
   get connected() {
-    return Boolean(this.connection?.connected);
+    return Boolean(this.connection?.ready);
   }
 
   // --- Lifecycle ---------------------------------------------------------------
@@ -125,7 +126,14 @@ export class Hub {
   /** Gladys restarted: everything is published again. */
   async resync(config) {
     this.restoreCreatedDevices();
+    this.shownStatus = null; // a restarted Gladys shows no status
     await this.apply(config);
+    if (this.connected) {
+      await this.status(true);
+    } else if (this.config.host) {
+      const { host, port } = this.config;
+      await this.status(false, localized(STATUS, 'unreachable', { host, port }));
+    }
     await this.publishAll();
   }
 
@@ -182,6 +190,11 @@ export class Hub {
       createConnection: this.createConnection,
     });
     this.connection = connection;
+    // mochad only speaks when asked or when X10 traffic flows: the status
+    // dump is the first answer, and tells that the connection is real.
+    connection.on('open', () => {
+      connection.send([STATUS_COMMAND]).catch(() => {});
+    });
     connection.on('up', () => {
       if (
         !this.problems.recover('connection', `Connection to mochad at ${host}:${port} restored`)
@@ -189,8 +202,6 @@ export class Hub {
         logger.info(`Connected to mochad at ${host}:${port}`);
       }
       this.status(true).catch(() => {});
-      // mochad's own record of the modules and sensors.
-      this.send([STATUS_COMMAND]).catch(() => {});
     });
     connection.on('down', (error) => {
       logger.debug(`mochad at ${host}:${port}: ${error.message}`);
@@ -207,11 +218,18 @@ export class Hub {
     connection.start();
   }
 
+  /** Sets the status shown in Gladys, unless it already shows it. */
   async status(connected, message) {
+    const shown = JSON.stringify([connected, message ?? null]);
+    if (shown === this.shownStatus) {
+      return;
+    }
+    this.shownStatus = shown;
     try {
       await this.gladys.setConnectionStatus(connected, message);
       this.problems.recover('status');
     } catch (err) {
+      this.shownStatus = null;
       this.problems.fail('status', `Gladys refused the connection status: ${err.message}`);
     }
   }
@@ -332,7 +350,7 @@ export class Hub {
 
   async publishModule(module) {
     const ids = moduleIds(this.gladys, module.address);
-    const { on, brightness } = this.moduleStates.get(module.address);
+    const { on, brightness } = this.moduleStates.get(module.address) ?? { on: null };
     if (on === null) {
       return;
     }
@@ -416,7 +434,7 @@ export class Hub {
     return last !== undefined && now - last < REPEAT_WINDOW_MS;
   }
 
-  async houseFunction({ house, func, steps, received, medium }) {
+  async houseFunction({ house, func, steps, received, medium, status }) {
     const entry = this.selection.get(house) ?? { units: new Set(), afterFunction: false };
     entry.afterFunction = true;
     this.selection.set(house, entry);
@@ -430,7 +448,7 @@ export class Hub {
           await this.updateModule(module, func === 'all_lights_on' ? 'on' : 'off', 0);
         }
       }
-      if (received && !this.repeated(`${medium}:${house}:${func}`)) {
+      if (received && !this.repeated(`${house}:${func}`)) {
         await this.fire(TRIGGERS.COMMAND, {
           address: house,
           house,
@@ -450,7 +468,8 @@ export class Hub {
       if (module && !(medium === 'rf' && (func === 'dim' || func === 'bright'))) {
         await this.updateModule(module, func, steps);
       }
-      if (!received || this.repeated(`${medium}:${address}:${func}`)) {
+      // A two-way module answering a status request is a state, not a command.
+      if (!received || status || this.repeated(`${address}:${func}`)) {
         continue;
       }
       if (!module) {
@@ -468,6 +487,9 @@ export class Hub {
 
   async updateModule(module, func, steps) {
     const state = this.moduleStates.get(module.address);
+    if (!state) {
+      return; // removed by a configuration change meanwhile
+    }
     if (module.type === 'motion') {
       if (func === 'on' || func === 'off') {
         state.on = func === 'on';
@@ -503,6 +525,9 @@ export class Hub {
       return;
     }
     const state = this.moduleStates.get(module.address);
+    if (!state) {
+      return;
+    }
     state.on = level > 0;
     if (level > 0) {
       state.brightness = Math.round((level * 100) / XDIM_MAX);
@@ -526,6 +551,11 @@ export class Hub {
     this.gladys.requestWidgetRefresh(WIDGET_KEY);
   }
 
+  /**
+   * mochad's record is coarser than ours (its "All lights off" also switches
+   * the appliances off, a Dim does not end its selection): it only fills the
+   * states we do not know yet.
+   */
   async onStatusHouse({ house, units }) {
     for (const { unit, on } of units) {
       const module = this.modules.get(`${house}${unit}`);
@@ -534,10 +564,13 @@ export class Hub {
         continue;
       }
       const state = this.moduleStates.get(module.address);
-      if (on && !state.on && LIGHT_TYPES.has(module.type) && state.brightness === null) {
-        state.brightness = 100;
+      if (!state || state.on !== null) {
+        continue;
       }
       state.on = on;
+      if (on && LIGHT_TYPES.has(module.type)) {
+        state.brightness = 100;
+      }
       await this.publishModule(module);
     }
   }
@@ -601,11 +634,15 @@ export class Hub {
 
   waitStatus(timeout) {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('no status from mochad')), timeout);
-      this.statusWaiters.push(() => {
+      const waiter = () => {
         clearTimeout(timer);
         resolve();
-      });
+      };
+      const timer = setTimeout(() => {
+        this.statusWaiters = this.statusWaiters.filter((entry) => entry !== waiter);
+        reject(new Error('no status from mochad'));
+      }, timeout);
+      this.statusWaiters.push(waiter);
     });
   }
 
@@ -640,7 +677,7 @@ export class Hub {
           lines.push(onOffCommand(medium, house, unit, true));
           current = 100;
         }
-        const steps = Math.round((Math.abs(target - current) * DIM_STEPS) / 100);
+        const steps = Math.round((Math.abs(target - current) * FULL_RANGE_STEPS) / 100);
         if (steps > 0) {
           lines.push(stepCommand(medium, house, unit, target < current ? 'dim' : 'bright', steps));
         }

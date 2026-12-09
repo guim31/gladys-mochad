@@ -32,7 +32,7 @@ test('every device when none is added: tiles, rows, one button per lamp house co
   assert.deepEqual(
     status.items.map((row) => [row.label, row.value]),
     [
-      ['Lampe X10 A1', 'On · 68 %'],
+      ['Lampe X10 A1', 'On · 55 %'],
       ['Module X10 A2', 'Unknown'],
       ['Lampe X10 B3', 'Unknown'],
       ['Module X10 C1', 'Unknown'],

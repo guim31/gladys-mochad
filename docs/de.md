@@ -8,7 +8,7 @@ SP554A), Sicherheitsfernbedienungen (KR10A, KR15A, SH624) und jede X10-Fernbedie
 Wandsteuerung. Alles bleibt in deinem lokalen Netzwerk.
 
 > **Ohne die Hardware entwickelt: Rückmeldungen willkommen.** Die Integration ist durch
-> automatische Tests gegen ein nachgebautes mochad abgedeckt, das genau die Zeilen des echten
+> automatische Tests gegen ein nachgebautes mochad abgedeckt, das die Zeilenformate des echten
 > schreibt (Formate aus dem Quellcode von mochad und seiner Dokumentation), lief aber noch nicht
 > an einem echten CM15A oder CM19A. Erzähl uns im Gladys-Forum, wie sie mit deinen Modulen läuft.
 
@@ -90,7 +90,7 @@ Integration gesendet oder auf der Stromleitung gehört hat, keine Bestätigung d
 
 ### Lampenmodule
 
-Ein Licht mit Helligkeit (0 bis 100 %). Ein `light`-Modul wird in relativen Stufen gedimmt (31 Stufen
+Ein Licht mit Helligkeit (0 bis 100 %). Ein `light`-Modul wird in relativen Stufen gedimmt (etwa 22 Stufen
 von voll bis aus): Aus dem ausgeschalteten Zustand eingeschaltet, kommt ein X10-Lampenmodul mit voller
 Helligkeit zurück, dann sendet die Integration die Stufen bis zur gewünschten Helligkeit. Ein
 `xdim`-Modul bekommt die Stufe selbst (64 Stufen). Per Funk (`rf`) nur an und aus.

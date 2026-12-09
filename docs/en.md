@@ -7,7 +7,7 @@ sensors, X10 security motion and door/window sensors (MS10A, DS10A, DS12A, SP554
 (KR10A, KR15A, SH624) and any X10 remote or wall controller. Everything stays on your local network.
 
 > **Developed without the hardware: feedback welcome.** The integration is covered by automated
-> tests against a fake mochad that writes the exact lines of the real one (formats taken from the
+> tests against a fake mochad that writes the line formats of the real one (formats taken from the
 > mochad source code and its documentation), but it has not run against a real CM15A or CM19A yet.
 > Tell us on the Gladys forum how it works with your modules.
 
@@ -87,7 +87,7 @@ heard on the power line, not a confirmation from the module.
 
 ### Lamp modules
 
-A light with its brightness (0 to 100 %). A `light` module is dimmed by relative steps (31 steps
+A light with its brightness (0 to 100 %). A `light` module is dimmed by relative steps (about 22 steps
 from full to off): switched on from off, an X10 lamp module comes back at full brightness, then the
 integration sends the steps toward the requested level. An `xdim` module receives the level itself
 (64 levels). By radio (`rf`), only on and off.

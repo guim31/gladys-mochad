@@ -6,7 +6,7 @@ CM15A, CM15Pro and CM19A USB controllers. It is the Gladys counterpart of the Ho
 `mochad` integration, with the security sensors and remotes on top.
 
 > **Developed without the hardware: feedback welcome.** The integration is tested against a fake
-> mochad that writes the exact lines of the real one (formats read in the mochad source), not
+> mochad that writes the line formats of the real one (formats read in the mochad source), not
 > against a real CM15A or CM19A yet. Please report how it works with your modules on the Gladys
 > forum or in an issue.
 
@@ -48,7 +48,8 @@ The full guide: [docs/en.md](docs/en.md) ([français](docs/fr.md), [Deutsch](doc
 ## Limits
 
 - X10 is one-way: modules never confirm a command. The states shown are the ones sent or heard on
-  the line, and the brightness of a standard lamp module is an estimate from the steps sent.
+  the line, and the brightness of a standard lamp module is an estimate from the steps sent (22 steps
+  from full to off, the X10 figure; Home Assistant assumes 31).
 - The extended preset dim (`xdim`) uses 64 levels (0 to 63), the X10 extended code; modules that do
   not support it ignore it.
 - Radio modules (`rf`) only get on and off: X10 radio has no addressed dim level.

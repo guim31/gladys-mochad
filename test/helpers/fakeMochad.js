@@ -8,7 +8,12 @@
 //   ("pl a1 on" → "Tx PL HouseUnit: A1" then "Tx PL House: A Func: On");
 // - "st" answers the status dump to the asking client only;
 // - commands are case-insensitive, one per line ("\n", "\r" or "\0");
-// - unknown commands are ignored without an answer.
+// - unknown commands are ignored without an answer;
+// - an RF on/off/dim/bright, received or sent, is copied on the power line
+//   (the RF to PL repeater, on by default for every house code: Tx PL lines);
+// - the same RF frame within 650 ms is dropped (dup_filter), for what the fake
+//   sends; `inject` plays every frame, repeats included;
+// - Dim and Bright do not end the address selection (mochad's state only).
 //
 // `inject(line)` plays what the controller receives (an "Rx ..." line).
 // -----------------------------------------------------------------------------
@@ -27,7 +32,11 @@ const FUNCNAMES = {
 
 const hex = (value) => value.toString(16).toUpperCase().padStart(2, '0');
 
-export async function createFakeMochad({ host = '127.0.0.1', port: fixedPort = 0 } = {}) {
+export async function createFakeMochad({
+  host = '127.0.0.1',
+  port: fixedPort = 0,
+  repeater = true,
+} = {}) {
   const clients = new Set();
   const received = []; // every command line received, as sent
   // x10state.c, reduced: on/off per house and unit, the selection, sensors.
@@ -56,7 +65,10 @@ export async function createFakeMochad({ host = '127.0.0.1', port: fixedPort = 0
   };
   const houseFunc = (house, func) => {
     const entry = selected.get(house) ?? { units: new Set(), afterFunction: false };
-    entry.afterFunction = true;
+    // decode.c: a Dim/Bright (code 0x02) calls no hua_* function.
+    if (func !== 'Dim' && func !== 'Bright') {
+      entry.afterFunction = true;
+    }
     selected.set(house, entry);
     if (func === 'On' || func === 'Off') {
       for (const unit of entry.units) {
@@ -100,6 +112,30 @@ export async function createFakeMochad({ host = '127.0.0.1', port: fixedPort = 0
   const emit = (line) => {
     track(line);
     broadcast(line);
+    if (!repeater) {
+      return;
+    }
+    // decode.c, cm15a_decode_rf: RfToPl16 is 0xFFFF by default.
+    let match = line.match(/^[RT]x RF HouseUnit: ([A-P]\d+) Func: (On|Off)$/);
+    if (match) {
+      emit(`Tx PL HouseUnit: ${match[1]}`);
+      emit(`Tx PL House: ${match[1][0]} Func: ${match[2]}`);
+      return;
+    }
+    match = line.match(/^[RT]x RF House: ([A-P]) Func: (Dim|Bright)$/);
+    if (match) {
+      emit(`Tx PL House: ${match[1]} Func: ${match[2]}(1)`);
+    }
+  };
+
+  const lastRf = new Map(); // dup_filter: frame → time
+  const emitRf = (line) => {
+    const now = Date.now();
+    if (now - (lastRf.get(line) ?? -Infinity) < 650) {
+      return;
+    }
+    lastRf.set(line, now);
+    emit(line);
   };
 
   const statusDump = (socket) => {
@@ -142,9 +178,9 @@ export async function createFakeMochad({ host = '127.0.0.1', port: fixedPort = 0
     const unit = unitText ? Number(unitText) : null;
     if (verb === 'RF') {
       if (func === 'ON' || func === 'OFF') {
-        emit(`Tx RF HouseUnit: ${house}${unit} Func: ${FUNCNAMES[func]}`);
+        emitRf(`Tx RF HouseUnit: ${house}${unit} Func: ${FUNCNAMES[func]}`);
       } else if (func === 'DIM' || func === 'BRIGHT') {
-        emit(`Tx RF House: ${house} Func: ${FUNCNAMES[func]}`);
+        emitRf(`Tx RF House: ${house} Func: ${FUNCNAMES[func]}`);
       }
       return;
     }

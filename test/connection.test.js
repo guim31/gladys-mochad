@@ -47,6 +47,8 @@ test('a closed port: down, retried with a growing delay, up once mochad listens'
   connection.on('down', () => {
     downs += 1;
   });
+  // mochad answers once asked: the status dump, as the hub does.
+  connection.on('open', () => connection.send(['st']));
   connection.start();
   await assert.rejects(connection.send(['st']), /not connected/);
   await until(() => downs >= 3);
@@ -54,8 +56,7 @@ test('a closed port: down, retried with a growing delay, up once mochad listens'
   await mochad.restart();
   await connection.waitUp(2000);
   assert.equal(connection.attempt, 0);
-  await connection.send(['st']);
-  await until(() => mochad.received.length === 1);
+  assert.deepEqual(mochad.received, ['st']);
 });
 
 test('stop: no more attempts', async () => {

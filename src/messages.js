@@ -38,25 +38,21 @@ export const STATUS = {
     noHost: 'Enter the address of the computer running mochad in the configuration.',
     unreachable: ({ host, port }) =>
       `mochad does not answer at ${host}:${port}. Retried automatically.`,
-    invalid: ({ entries }) => `Modules not understood, ignored: ${entries}.`,
   },
   fr: {
     noHost: "Saisissez l'adresse de l'ordinateur qui fait tourner mochad dans la configuration.",
     unreachable: ({ host, port }) =>
       `mochad ne répond pas à l'adresse ${host}:${port}. Nouvel essai automatique.`,
-    invalid: ({ entries }) => `Modules non compris, ignorés : ${entries}.`,
   },
   de: {
     noHost: 'Gib in der Konfiguration die Adresse des Rechners ein, auf dem mochad läuft.',
     unreachable: ({ host, port }) =>
       `mochad antwortet nicht unter ${host}:${port}. Automatischer neuer Versuch.`,
-    invalid: ({ entries }) => `Nicht verstandene Module, ignoriert: ${entries}.`,
   },
   es: {
     noHost: 'Introduzca en la configuración la dirección del ordenador que ejecuta mochad.',
     unreachable: ({ host, port }) =>
       `mochad no responde en ${host}:${port}. Nuevo intento automático.`,
-    invalid: ({ entries }) => `Módulos no entendidos, ignorados: ${entries}.`,
   },
 };
 

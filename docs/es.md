@@ -8,7 +8,7 @@ puerta/ventana (MS10A, DS10A, DS12A, SP554A), mandos de seguridad (KR10A, KR15A,
 mando o control de pared X10. Todo se queda en su red local.
 
 > **Desarrollada sin el hardware: sus comentarios son bienvenidos.** La integración está cubierta
-> por pruebas automáticas frente a un mochad simulado que escribe las líneas exactas del real
+> por pruebas automáticas frente a un mochad simulado que escribe los formatos de línea del real
 > (formatos tomados del código fuente de mochad y de su documentación), pero aún no ha funcionado
 > con un CM15A o CM19A real. Cuéntenos en el foro de Gladys cómo funciona con sus módulos.
 
@@ -90,7 +90,7 @@ enviado u oído en la corriente portadora por la integración, no una confirmaci
 
 ### Módulos de lámpara
 
-Una luz con su brillo (0 a 100 %). Un módulo `light` se atenúa por pasos relativos (31 pasos de pleno
+Una luz con su brillo (0 a 100 %). Un módulo `light` se atenúa por pasos relativos (unos 22 pasos de pleno
 a apagado): encendido desde apagado, un módulo de lámpara X10 vuelve a pleno brillo, y luego la
 integración envía los pasos hacia el nivel pedido. Un módulo `xdim` recibe el nivel mismo (64
 niveles). Por radio (`rf`), solo encendido y apagado.

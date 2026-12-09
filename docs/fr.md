@@ -8,7 +8,7 @@ SP554A), télécommandes de sécurité (KR10A, KR15A, SH624) et toute télécomm
 X10. Tout reste sur votre réseau local.
 
 > **Développée sans le matériel : vos retours sont les bienvenus.** L'intégration est couverte par
-> des tests automatiques face à un faux mochad qui écrit les lignes exactes du vrai (formats tirés
+> des tests automatiques face à un faux mochad qui écrit les formats de lignes du vrai (formats tirés
 > du code source de mochad et de sa documentation), mais elle n'a pas encore tourné face à un vrai
 > CM15A ou CM19A. Dites-nous sur le forum Gladys comment elle se comporte avec vos modules.
 
@@ -89,7 +89,7 @@ ou entendu sur le courant porteur par l'intégration, pas une confirmation du mo
 
 ### Modules lampe
 
-Une lumière avec sa luminosité (0 à 100 %). Un module `light` varie par crans relatifs (31 crans du
+Une lumière avec sa luminosité (0 à 100 %). Un module `light` varie par crans relatifs (22 crans environ du
 plein à l'arrêt) : allumé depuis l'arrêt, un module lampe X10 revient à pleine luminosité, puis
 l'intégration envoie les crans vers le niveau demandé. Un module `xdim` reçoit le niveau lui-même
 (64 niveaux). Par radio (`rf`), seulement marche et arrêt.

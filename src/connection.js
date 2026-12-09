@@ -2,8 +2,11 @@
 // One TCP connection to mochad, kept open for life: mochad pushes every X10
 // event to its clients as text lines, and takes commands on the same socket.
 //
-// Reconnects with a growing delay (1 s, 2 s, 4 s... 60 s), reset once
-// connected. Events: 'up', 'down' (error), 'line' (string).
+// Reconnects with a growing delay (1 s, 2 s, 4 s... 60 s), reset only once
+// mochad has answered: a port that accepts then closes at once (a proxy in
+// front of a mochad that restarts) keeps backing off instead of looping.
+// Events: 'open' (socket connected: send the first command), 'up' (first
+// line received: mochad answers), 'down' (error), 'line' (string).
 // -----------------------------------------------------------------------------
 
 import { EventEmitter } from 'node:events';
@@ -33,7 +36,8 @@ export class MochadConnection extends EventEmitter {
     this.timings = { ...DEFAULT_TIMINGS, ...timings };
     this.createConnection = createConnection;
     this.socket = null;
-    this.connected = false;
+    this.connected = false; // socket open
+    this.ready = false; // mochad answered on this socket
     this.stopped = true;
     this.attempt = 0;
     this.retryTimer = null;
@@ -58,6 +62,7 @@ export class MochadConnection extends EventEmitter {
       this.socket = null;
     }
     this.connected = false;
+    this.ready = false;
   }
 
   /** Skips the remaining delay and tries now (the user asked for a test). */
@@ -71,11 +76,11 @@ export class MochadConnection extends EventEmitter {
   }
 
   /**
-   * Resolves once connected, rejects after `timeout` ms.
+   * Resolves once mochad answers, rejects after `timeout` ms.
    * @param {number} timeout
    */
   waitUp(timeout) {
-    if (this.connected) {
+    if (this.ready) {
       return Promise.resolve();
     }
     return new Promise((resolve, reject) => {
@@ -106,8 +111,7 @@ export class MochadConnection extends EventEmitter {
       // host that went away without closing.
       socket.setKeepAlive(true, 60000);
       this.connected = true;
-      this.attempt = 0;
-      this.emit('up');
+      this.emit('open');
     });
     socket.on('data', (chunk) => this.receive(chunk));
     socket.once('timeout', () => {
@@ -122,8 +126,9 @@ export class MochadConnection extends EventEmitter {
         return;
       }
       this.socket = null;
-      const wasConnected = this.connected;
+      const wasConnected = this.ready;
       this.connected = false;
+      this.ready = false;
       if (this.stopped) {
         return;
       }
@@ -145,6 +150,11 @@ export class MochadConnection extends EventEmitter {
   }
 
   receive(chunk) {
+    if (!this.ready) {
+      this.ready = true;
+      this.attempt = 0;
+      this.emit('up');
+    }
     this.buffer += chunk;
     const lines = this.buffer.split(/\r?\n/);
     this.buffer = lines.pop();

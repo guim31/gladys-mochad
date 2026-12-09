@@ -48,6 +48,10 @@ const PRESET_DIM = 0x31;
 export const XDIM_MAX = 63;
 // Highest relative step count mochad sends in one command (5 bits).
 export const DIM_STEPS = 31;
+// Steps a standard X10 lamp module takes from full to off (the CM11A
+// protocol document: dim amounts 0 to 22 for 0 to 100 %). Home Assistant
+// assumes 31; nothing here can tell without the hardware.
+export const FULL_RANGE_STEPS = 22;
 
 const TIMESTAMP = /^\d\d\/\d\d \d\d:\d\d:\d\d /;
 
@@ -197,6 +201,8 @@ export function createLineParser() {
         func,
         // RF dim/bright are single steps; PL ones carry their count.
         steps: match[5] === undefined ? 1 : Number(match[5]),
+        // A two-way module answering a status request.
+        ...(match[4].startsWith('Status') && { status: true }),
       };
     }
     match = line.match(

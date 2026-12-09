@@ -292,3 +292,11 @@ A1 Func: On` vaut adresse + fonction.
   `publishChangedStates` (deux appuis identiques doivent passer) ni dans le heartbeat.
 - Tests : faux mochad sur 127.0.0.1 (port 0). Sans `setNoDelay` côté serveur, Nagle + ACK retardé
   retardent la deuxième ligne d'environ 40 ms et les tests deviennent aléatoires.
+- **Le dump `st` ne fait que compléter les états inconnus** : mochad applique « All lights off » aux
+  modules appareil aussi, et un `Dim(N)` ne termine pas sa sélection (decode.c, cas 0x02) ; son
+  état est plus grossier que le nôtre. Le faux mochad reproduit ces écarts, le répéteur RF → PL et
+  le `dup_filter` de 650 ms.
+- **Reconnexion** : le délai ne repart de zéro qu'à la première ligne reçue (`st` envoyé à
+  l'ouverture), pas à la connexion TCP : un proxy qui accepte puis ferme bouclerait sinon à 1 s.
+- **Pas de variation** : 22 crans du plein à l'arrêt (document du protocole CM11A), Home Assistant en
+  suppose 31 ; invérifiable sans matériel.

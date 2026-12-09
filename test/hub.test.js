@@ -68,13 +68,13 @@ test('a standard lamp: on, then relative dim and bright steps toward the target'
   const device = await create(world, lamp(world));
   await world.fake.setValue(device, featureOf(device, 'brightness'), 40);
   await flush(world);
-  assert.deepEqual(world.mochad.received.slice(1), ['pl a1 on', 'pl a1 dim 19']);
+  assert.deepEqual(world.mochad.received.slice(1), ['pl a1 on', 'pl a1 dim 13']);
   assert.equal(state(world, device, 'light'), 1);
-  assert.equal(state(world, device, 'brightness'), 39);
+  assert.equal(state(world, device, 'brightness'), 41);
   await world.fake.setValue(device, featureOf(device, 'brightness'), 80);
   await flush(world);
-  assert.equal(world.mochad.received.at(-1), 'pl a1 bright 13');
-  assert.equal(state(world, device, 'brightness'), 81);
+  assert.equal(world.mochad.received.at(-1), 'pl a1 bright 9');
+  assert.equal(state(world, device, 'brightness'), 82);
   await world.fake.setValue(device, featureOf(device, 'brightness'), 0);
   await flush(world);
   assert.equal(world.mochad.received.at(-1), 'pl a1 off');
@@ -160,14 +160,12 @@ test('a remote dims a lamp through the repeater: counted once', async (t) => {
   const world = await createWorld();
   t.after(() => world.stop());
   const device = await create(world, lamp(world));
+  // The fake mochad copies both on the power line, as the real one does.
   world.mochad.inject('Rx RF HouseUnit: A1 Func: On');
-  world.mochad.inject('Tx PL HouseUnit: A1');
-  world.mochad.inject('Tx PL House: A Func: On');
   world.mochad.inject('Rx RF House: A Func: Dim');
-  world.mochad.inject('Tx PL House: A Func: Dim(1)');
   await flush(world);
   assert.equal(state(world, device, 'light'), 1);
-  assert.equal(state(world, device, 'brightness'), 97);
+  assert.equal(state(world, device, 'brightness'), 95);
 });
 
 test('a Hawkeye motion sensor on standard codes', async (t) => {
@@ -364,4 +362,74 @@ test('a configuration change: new modules read from mochad, a new address reconn
   await flush(world);
   assert.equal(world.fake.discoveredDevices.length, 2);
   assert.deepEqual(world.mochad.received, ['st', 'st']);
+});
+
+test("mochad's coarser record never overwrites a state already known", async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  const device = await create(world, appliance(world));
+  world.mochad.inject('Rx PL HouseUnit: A2');
+  world.mochad.inject('Rx PL House: A Func: On');
+  // mochad switches the appliances off too on "All lights off".
+  world.mochad.inject('Rx PL House: A Func: All lights off');
+  await flush(world);
+  assert.equal(world.mochad.state.get('A2'), '0');
+  assert.equal(state(world, device, 'switch'), 1);
+  await world.hub.scan();
+  await flush(world);
+  assert.equal(state(world, device, 'switch'), 1);
+});
+
+test('a status answer is a state, not a command; RF and PL copies fire once', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  const device = await create(world, appliance(world));
+  world.mochad.inject('Rx PL HouseUnit: A2');
+  world.mochad.inject('Rx PL House: A Func: Status on');
+  world.mochad.inject('Rx PL HouseUnit: F3');
+  world.mochad.inject('Rx PL House: F Func: Status off');
+  await flush(world);
+  assert.equal(state(world, device, 'switch'), 1);
+  assert.equal(events(world, 'x10_command_received').length, 0);
+  assert.equal(byId(world, ':transmitter:f3'), undefined);
+  // A remote heard by radio and by a transceiver on the power line.
+  world.mochad.inject('Rx RF HouseUnit: G4 Func: On');
+  world.mochad.inject('Rx PL HouseUnit: G4');
+  world.mochad.inject('Rx PL House: G Func: On');
+  await flush(world);
+  assert.equal(events(world, 'x10_command_received').length, 1);
+});
+
+test('a port that accepts then closes at once: backs off, one line, one status', async (t) => {
+  const net = await import('node:net');
+  const server = net.createServer((socket) => socket.destroy());
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const logs = captureLogs(t);
+  const world = await createWorld({ mochad: false, config: { port: server.address().port } });
+  t.after(() => world.stop());
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  assert.ok(world.hub.connection.attempt >= 3, 'the delay keeps growing');
+  assert.ok(world.hub.connection.attempt <= 8, `${world.hub.connection.attempt} attempts`);
+  assert.equal(logs.filter((line) => /mochad/.test(line)).length, 1, logs.join('\n'));
+  const statuses = world.fake.requests.filter((r) => r.path.includes('status'));
+  assert.ok(statuses.length <= 1, `${statuses.length} statuses`);
+});
+
+test('states are re-sent before Gladys finds them old (heartbeat under 12 h)', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  const calls = [];
+  t.mock.method(world.gladys, 'publishChangedStates', async (states, options) => {
+    calls.push(options);
+    return { success: true, count: 0 };
+  });
+  world.mochad.inject('Rx PL HouseUnit: A2');
+  world.mochad.inject('Rx PL House: A Func: On');
+  await flush(world);
+  await world.hub.publishAll();
+  assert.ok(calls.length >= 2);
+  for (const options of calls) {
+    assert.ok(options.heartbeat > 0 && options.heartbeat <= 12 * 3600 * 1000);
+  }
 });
