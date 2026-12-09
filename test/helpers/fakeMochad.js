@@ -27,7 +27,7 @@ const FUNCNAMES = {
 
 const hex = (value) => value.toString(16).toUpperCase().padStart(2, '0');
 
-export async function createFakeMochad() {
+export async function createFakeMochad({ host = '127.0.0.1', port: fixedPort = 0 } = {}) {
   const clients = new Set();
   const received = []; // every command line received, as sent
   // x10state.c, reduced: on/off per house and unit, the selection, sensors.
@@ -35,7 +35,7 @@ export async function createFakeMochad() {
   const selected = new Map(); // 'A' → { units: Set, afterFunction }
   const sensors = new Map(); // 'C61B00' → last function name
   let server = null;
-  let port = 0;
+  let port = fixedPort;
 
   const stamp = () => '12/07 20:49:10 ';
   const write = (socket, text) => socket.write(`${stamp()}${text}\n`);
@@ -190,7 +190,7 @@ export async function createFakeMochad() {
         socket.on('error', () => {});
         socket.on('close', () => clients.delete(socket));
       });
-      server.listen(port, '127.0.0.1', () => {
+      server.listen(port, host, () => {
         port = server.address().port;
         resolve();
       });

@@ -651,8 +651,8 @@ export class Hub {
     if (lines.length === 0) {
       return;
     }
-    logger.info(`Sending ${lines.join(' / ')}`);
     await this.send(lines);
+    logger.info(`Sent ${lines.join(' / ')}`);
   }
 
   async testConnection() {
@@ -714,8 +714,8 @@ export class Hub {
       const count = clamp(Math.round(Number(steps) || 1), 1, DIM_STEPS);
       line = stepCommand(medium, house, unit, command, count);
     }
-    logger.info(`Sending ${line}`);
     await this.send([line]);
+    logger.info(`Sent ${line}`);
     return line;
   }
 }
