@@ -1,0 +1,23 @@
+12/07 20:49:10 Rx RF HouseUnit: C3 Func: Off
+12/07 20:49:10 Tx PL HouseUnit: C3
+12/07 20:49:10 Tx PL House: C Func: Off
+12/07 20:49:10 Rx RF HouseUnit: C3 Func: Off
+12/07 20:49:10 Tx PL HouseUnit: C3
+12/07 20:49:10 Tx PL House: C Func: Off
+12/07 20:49:17 Rx RFSEC Addr: 0x11 Func: Lights_Off_SH624
+12/07 20:49:17 Rx RFSEC Addr: 0x11 Func: Lights_Off_SH624
+12/07 20:49:37 Rx RFSEC Addr: C6:1B:00 Func: Motion_alert_MS10A
+12/07 20:49:37 Rx RFSEC Addr: C6:1B:00 Func: Motion_alert_MS10A
+12/07 20:49:37 Rx RFSEC Addr: C6:1B:00 Func: Motion_alert_MS10A
+12/07 20:49:37 Rx RFSEC Addr: C6:1B:00 Func: Motion_alert_MS10A
+07/01 23:34:42 Rx RF HouseUnit: A1 Func: Off
+07/01 23:34:42 Raw data received: 5D 20 60 9F 20 DF 
+12/08 07:12:03 Rx PL HouseUnit: A1
+12/08 07:12:03 Rx PL House: A Func: On
+12/08 07:12:05 Rx RF House: A Func: Dim
+12/08 07:12:09 Tx PL HouseUnit: B3 Func: Ext code 1, data, control Data: 28 Command: 31
+12/08 07:13:40 Rx RFSEC Addr: 4F:A2:80 Func: Contact_alert_min_DS10A
+12/08 07:15:02 Rx RFSEC Addr: 4F:A2:80 Func: Contact_normal_min_low_DS10A
+12/08 07:16:20 Rx RFSEC Addr: 91:3C:00 Func: Arm_KR10A
+12/08 07:16:21 Invalid checksum
+12/08 07:16:22 Not supported 24

@@ -32,15 +32,19 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+src/app.js                        registerHandlers: every SDK handler, on the real or the fake Gladys
+src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults), modules field parser
+src/connection.js                 the TCP connection to mochad (lines, reconnection with backoff)
+src/protocol.js                   mochad line parser (events, status dump) and command builders
+src/hub.js                        X10 state (address selection), devices, states, triggers, commands
+src/devices.js                    Gladys devices: modules, security devices, transmitters; names
+src/messages.js                   status, reports and errors in four languages; ActionFailure
+src/problems.js                   one log line when a failure starts, one when it ends
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/widgets.js                    the `x10` dashboard widget
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/                             node --test, against the SDK's fake Gladys and a fake mochad
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +263,40 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Mochad (X10)
+
+- **Protocole** : texte sur TCP 1099, une commande par ligne (`pl a1 on`, `pl a1 dim 5`,
+  `pl a1 xdim 32`, `rf a1 off`, `pl a all_lights_off`, `st`). mochad écrit à **tous** ses clients,
+  préfixé de `MM/DD HH:MM:SS `, ce que le contrôleur reçoit (`Rx`) et ce qu'il envoie (`Tx`, pour
+  n'importe quel client, y compris nous, et son répéteur RF → PL). Formats lus dans `decode.c`,
+  `encode.c` et `x10state.c` de mochad 0.1.x (dépôt `bjonica/mochad`), reproduits par
+  `test/helpers/fakeMochad.js`.
+- **Les états viennent des lignes de mochad, jamais d'une supposition après une commande** :
+  l'écho `Tx` de notre propre commande met l'état à jour. Une mise à jour optimiste compterait
+  deux fois un `Dim(N)` relatif.
+- **Sélection X10** : une adresse (`HouseUnit: A1`) sélectionne, une fonction (`House: A Func: On`)
+  s'applique à toutes les unités sélectionnées depuis la dernière fonction ; une nouvelle adresse
+  après une fonction repart d'une sélection vide (comme `hua_add` de mochad). Un `Rx RF HouseUnit:
+A1 Func: On` vaut adresse + fonction.
+- **Répéteur** : par défaut mochad recopie chaque commande radio reçue sur le courant porteur (lignes
+  `Tx PL`). Un `Rx RF House: A Func: Dim` n'est donc pas compté pour les lampes (il le sera par sa
+  copie `Tx PL … Dim(1)`), sinon double comptage.
+- **xdim** : 6 bits (0–63), mochad enregistre 63 pour un module allumé. Le README de mochad dit
+  0..255, Home Assistant envoie 0..255 avec `brightness_levels: 256` ; on reste sur 63.
+- Le **dump `st`** garde la dernière trame de chaque détecteur, parfois vieille de plusieurs heures :
+  un ancien « alert » de mouvement n'est pas publié ; les ouvertures et piles le sont. L'adresse
+  8 bits (SH624, SP554A) s'y imprime sur 6 chiffres : le nom de la fonction dit lequel.
+- Les télécommandes et détecteurs répètent leur trame : filtre de répétition de 1,5 s (horloge
+  injectable). Un appui de bouton (`button/click`) se publie par `publishState`, jamais par
+  `publishChangedStates` (deux appuis identiques doivent passer) ni dans le heartbeat.
+- Tests : faux mochad sur 127.0.0.1 (port 0). Sans `setNoDelay` côté serveur, Nagle + ACK retardé
+  retardent la deuxième ligne d'environ 40 ms et les tests deviennent aléatoires.
+- **Le dump `st` ne fait que compléter les états inconnus** : mochad applique « All lights off » aux
+  modules appareil aussi, et un `Dim(N)` ne termine pas sa sélection (decode.c, cas 0x02) ; son
+  état est plus grossier que le nôtre. Le faux mochad reproduit ces écarts, le répéteur RF → PL et
+  le `dup_filter` de 650 ms.
+- **Reconnexion** : le délai ne repart de zéro qu'à la première ligne reçue (`st` envoyé à
+  l'ouverture), pas à la connexion TCP : un proxy qui accepte puis ferme bouclerait sinon à 1 s.
+- **Pas de variation** : 22 crans du plein à l'arrêt (document du protocole CM11A), Home Assistant en
+  suppose 31 ; invérifiable sans matériel.

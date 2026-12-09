@@ -30,6 +30,12 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing in `/data` and holds no secret: its
+configuration is the address and port of mochad and the list of X10 modules.
+It opens one TCP connection to mochad on the local network. mochad itself has
+no authentication: anyone who reaches its port can switch the X10 modules, so
+keep it off the internet.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
 and the third-party services and devices the integration talks to.

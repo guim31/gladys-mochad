@@ -1,77 +1,88 @@
+// -----------------------------------------------------------------------------
+// The `x10` widget: valid for the core (budget, references), the right
+// devices, readable rows, buttons that work and can be hidden.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { byId, create, createWorld, flush } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const get = async (world, settings = {}, language = 'en') => {
+  const ack = await world.fake.widgetGet('x10', { settings, language });
+  assert.equal(ack.success, true, ack.error);
+  validateWidgetContent(ack.data.content);
+  assert.ok(ack.data.content.components.length <= 8);
+  return ack.data.content;
+};
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
-
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
-  }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+test('every device when none is added: tiles, rows, one button per lamp house code', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  world.mochad.inject('Rx PL HouseUnit: A1');
+  world.mochad.inject('Rx PL House: A Func: On');
+  world.mochad.inject('Rx PL House: A Func: Dim(10)');
+  world.mochad.inject('Rx RFSEC Addr: 4F:A2:80 Func: Contact_alert_min_low_DS10A');
+  world.mochad.inject('Rx RF HouseUnit: E5 Func: Off');
+  await flush(world);
+  const content = await get(world);
+  const [online, on, status, ...buttons] = content.components;
+  assert.equal(online.value, 'Online');
+  assert.equal(on.value, '1 / 5');
+  assert.deepEqual(
+    status.items.map((row) => [row.label, row.value]),
+    [
+      ['Lampe X10 A1', 'On · 55 %'],
+      ['Module X10 A2', 'Unknown'],
+      ['Lampe X10 B3', 'Unknown'],
+      ['Module X10 C1', 'Unknown'],
+      ['Lampe X10 C2', 'Unknown'],
+      ['Détecteur de mouvement X10 D5', 'Unknown'],
+      ["Détecteur d'ouverture X10 4F:A2:80", 'Open · battery low'],
+      ['Télécommande X10 E5', 'Off'],
+    ],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
+  assert.deepEqual(
+    buttons.map((b) => [b.label, b.action.key, b.action.params.house]),
+    [
+      ['All lights off A', 'all_lights_off_1', 'A'],
+      ['All lights off B', 'all_lights_off_2', 'B'],
+      ['All lights off C', 'all_lights_off_3', 'C'],
+    ],
+  );
+  const ack = await world.fake.widgetAction('x10', 'all_lights_off_2', { house: 'B' });
+  assert.equal(ack.success, true);
+  await flush(world);
+  assert.equal(world.mochad.received.at(-1), 'pl b all_lights_off');
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+test('the added devices or the chosen ones, the name given in Gladys, buttons hidden', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  const device = byId(world, ':module:a2');
+  await create(world, { ...device, name: 'Cafetière' });
+  const added = await get(world, { hide_buttons: true }, 'fr');
+  assert.deepEqual(
+    added.components.at(-1).items.map((row) => [row.label, row.value]),
+    [['Cafetière', 'Inconnu']],
+  );
+  const chosen = await get(world, { devices: [byId(world, ':module:b3').external_id] });
+  const rows = chosen.components.find((c) => c.type === 'status').items;
+  assert.deepEqual(
+    rows.map((row) => row.label),
+    ['Lampe X10 B3'],
   );
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('mochad offline: said, no button', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  await world.mochad.stop();
+  await flush(world);
+  const content = await get(world, {}, 'de');
+  assert.equal(content.components[0].value, 'Offline');
+  assert.ok(content.components.some((c) => c.type === 'text'));
+  assert.ok(!content.components.some((c) => c.type === 'button'));
+  const ack = await world.fake.widgetAction('x10', 'all_lights_off_1', { house: 'A' });
+  assert.equal(ack.success, false);
 });

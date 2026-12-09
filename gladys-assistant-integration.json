@@ -1,177 +1,1007 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Mochad (X10)",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "X10 lamps, appliance modules, motion and door sensors and remotes through mochad (CM15A, CM19A).",
+    "fr": "Lampes, modules, détecteurs et télécommandes X10 via mochad (CM15A, CM19A).",
+    "de": "X10-Lampen, Module, Melder und Fernbedienungen über mochad (CM15A, CM19A).",
+    "es": "Lámparas, módulos, detectores y mandos X10 a través de mochad (CM15A, CM19A)."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-mochad:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-mochad/main/cover.png",
+  "categories": ["lighting", "security", "protocols"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Connect mochad",
+        "fr": "Connecter mochad",
+        "de": "mochad verbinden",
+        "es": "Conectar mochad"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "mochad is a small daemon that runs on the computer where the X10 CM15A or CM19A controller is plugged in by USB, and listens on TCP port 1099. Enter that computer's address, then declare your X10 modules: one entry per module, e.g. \"A1 light, A2 switch, B3 xdim, C1 switch rf\". Security sensors and remotes appear in the Discover tab when they transmit.",
+        "fr": "mochad est un petit démon qui tourne sur l'ordinateur où le contrôleur X10 CM15A ou CM19A est branché en USB, et écoute sur le port TCP 1099. Saisissez l'adresse de cet ordinateur, puis déclarez vos modules X10 : une entrée par module, par ex. « A1 light, A2 switch, B3 xdim, C1 switch rf ». Les détecteurs de sécurité et les télécommandes apparaissent dans l'onglet Découverte quand ils émettent.",
+        "de": "mochad ist ein kleiner Dienst, der auf dem Rechner läuft, an dem der X10-Controller CM15A oder CM19A per USB hängt, und auf TCP-Port 1099 lauscht. Gib die Adresse dieses Rechners ein und trage dann deine X10-Module ein: ein Eintrag pro Modul, z. B. „A1 light, A2 switch, B3 xdim, C1 switch rf“. Sicherheitsmelder und Fernbedienungen erscheinen im Tab „Entdecken“, sobald sie senden.",
+        "es": "mochad es un pequeño servicio que se ejecuta en el ordenador donde está conectado por USB el controlador X10 CM15A o CM19A, y escucha en el puerto TCP 1099. Introduzca la dirección de ese ordenador y declare después sus módulos X10: una entrada por módulo, p. ej. «A1 light, A2 switch, B3 xdim, C1 switch rf». Los detectores de seguridad y los mandos aparecen en la pestaña Descubrir cuando emiten."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-mochad/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Installationsanleitung",
+            "es": "Guía de instalación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "key": "host",
+      "type": "string",
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "label": {
+        "en": "Address of the mochad computer",
+        "fr": "Adresse de l'ordinateur mochad",
+        "de": "Adresse des mochad-Rechners",
+        "es": "Dirección del ordenador mochad"
+      },
+      "description": {
+        "en": "IP address or name of the computer running mochad.",
+        "fr": "Adresse IP ou nom de l'ordinateur qui fait tourner mochad.",
+        "de": "IP-Adresse oder Name des Rechners, auf dem mochad läuft.",
+        "es": "Dirección IP o nombre del ordenador que ejecuta mochad."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.20",
+        "fr": "ex. 192.168.1.20",
+        "de": "z. B. 192.168.1.20",
+        "es": "p. ej. 192.168.1.20"
+      }
     },
     {
-      "key": "longitude",
+      "key": "port",
       "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "required": false,
+      "default": 1099,
+      "min": 1,
+      "max": 65535,
+      "label": {
+        "en": "Port",
+        "fr": "Port",
+        "de": "Port",
+        "es": "Puerto"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "TCP port of mochad: 1099 unless you changed it.",
+        "fr": "Port TCP de mochad : 1099 sauf si vous l'avez changé.",
+        "de": "TCP-Port von mochad: 1099, außer du hast ihn geändert.",
+        "es": "Puerto TCP de mochad: 1099 salvo que lo haya cambiado."
+      }
     },
     {
-      "key": "unit",
+      "key": "modules",
+      "type": "string",
+      "required": false,
+      "label": {
+        "en": "X10 modules",
+        "fr": "Modules X10",
+        "de": "X10-Module",
+        "es": "Módulos X10"
+      },
+      "description": {
+        "en": "One entry per module, separated by commas: the address (A1 to P16), then the type: switch (appliance module, default), light (lamp module, relative dimming), xdim (lamp module with extended dimming, LM14A and two-way modules), motion (Hawkeye MS14A/MS16A). Add rf to send by radio (CM19A).",
+        "fr": "Une entrée par module, séparées par des virgules : l'adresse (A1 à P16), puis le type : switch (module appareil, par défaut), light (module lampe, variation relative), xdim (module lampe à variation étendue, LM14A et modules bidirectionnels), motion (Hawkeye MS14A/MS16A). Ajoutez rf pour émettre par radio (CM19A).",
+        "de": "Ein Eintrag pro Modul, durch Kommas getrennt: die Adresse (A1 bis P16), dann der Typ: switch (Gerätemodul, Standard), light (Lampenmodul, relatives Dimmen), xdim (Lampenmodul mit erweitertem Dimmen, LM14A und Zwei-Wege-Module), motion (Hawkeye MS14A/MS16A). Füge rf hinzu, um per Funk zu senden (CM19A).",
+        "es": "Una entrada por módulo, separadas por comas: la dirección (A1 a P16) y después el tipo: switch (módulo de aparato, por defecto), light (módulo de lámpara, atenuación relativa), xdim (módulo de lámpara con atenuación extendida, LM14A y módulos bidireccionales), motion (Hawkeye MS14A/MS16A). Añada rf para emitir por radio (CM19A)."
+      },
+      "placeholder": {
+        "en": "e.g. A1 light, A2 switch",
+        "fr": "ex. A1 light, A2 switch",
+        "de": "z. B. A1 light, A2 switch",
+        "es": "p. ej. A1 light, A2 switch"
+      }
+    },
+    {
+      "key": "language",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+      "default": "fr",
+      "label": {
+        "en": "Language of the names",
+        "fr": "Langue des noms",
+        "de": "Sprache der Namen",
+        "es": "Idioma de los nombres"
       },
-      "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "description": {
+        "en": "Names given to new devices and their features, and language of the messages.",
+        "fr": "Noms donnés aux nouveaux appareils et à leurs fonctionnalités, et langue des messages.",
+        "de": "Namen neuer Geräte und ihrer Funktionen sowie Sprache der Meldungen.",
+        "es": "Nombres de los nuevos dispositivos y de sus funciones, e idioma de los mensajes."
+      },
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "Connects to mochad, reads its status and lists the X10 devices in the Discover tab.",
+        "fr": "Se connecte à mochad, lit son état et liste les appareils X10 dans l'onglet Découverte.",
+        "de": "Verbindet sich mit mochad, liest seinen Status und listet die X10-Geräte im Tab „Entdecken“ auf.",
+        "es": "Se conecta a mochad, lee su estado y enumera los dispositivos X10 en la pestaña Descubrir."
+      },
+      "timeout_seconds": 20
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "x10_command_received",
+      "label": {
+        "en": "X10 command received",
+        "fr": "Commande X10 reçue",
+        "de": "X10-Befehl empfangen",
+        "es": "Comando X10 recibido"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The controller received an X10 command: a remote, a wall switch, a motion sensor or another controller.",
+        "fr": "Le contrôleur a reçu une commande X10 : télécommande, interrupteur mural, détecteur ou autre contrôleur.",
+        "de": "Der Controller hat einen X10-Befehl empfangen: Fernbedienung, Wandschalter, Melder oder anderer Controller.",
+        "es": "El controlador ha recibido un comando X10: mando, interruptor de pared, detector u otro controlador."
       },
       "fields": [
         {
-          "key": "device",
+          "key": "house",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "House code (optional)",
+            "fr": "Code maison (facultatif)",
+            "de": "Hauscode (optional)",
+            "es": "Código de casa (opcional)"
+          },
+          "options": [
+            {
+              "value": "A",
+              "label": {
+                "en": "A",
+                "fr": "A",
+                "de": "A",
+                "es": "A"
+              }
+            },
+            {
+              "value": "B",
+              "label": {
+                "en": "B",
+                "fr": "B",
+                "de": "B",
+                "es": "B"
+              }
+            },
+            {
+              "value": "C",
+              "label": {
+                "en": "C",
+                "fr": "C",
+                "de": "C",
+                "es": "C"
+              }
+            },
+            {
+              "value": "D",
+              "label": {
+                "en": "D",
+                "fr": "D",
+                "de": "D",
+                "es": "D"
+              }
+            },
+            {
+              "value": "E",
+              "label": {
+                "en": "E",
+                "fr": "E",
+                "de": "E",
+                "es": "E"
+              }
+            },
+            {
+              "value": "F",
+              "label": {
+                "en": "F",
+                "fr": "F",
+                "de": "F",
+                "es": "F"
+              }
+            },
+            {
+              "value": "G",
+              "label": {
+                "en": "G",
+                "fr": "G",
+                "de": "G",
+                "es": "G"
+              }
+            },
+            {
+              "value": "H",
+              "label": {
+                "en": "H",
+                "fr": "H",
+                "de": "H",
+                "es": "H"
+              }
+            },
+            {
+              "value": "I",
+              "label": {
+                "en": "I",
+                "fr": "I",
+                "de": "I",
+                "es": "I"
+              }
+            },
+            {
+              "value": "J",
+              "label": {
+                "en": "J",
+                "fr": "J",
+                "de": "J",
+                "es": "J"
+              }
+            },
+            {
+              "value": "K",
+              "label": {
+                "en": "K",
+                "fr": "K",
+                "de": "K",
+                "es": "K"
+              }
+            },
+            {
+              "value": "L",
+              "label": {
+                "en": "L",
+                "fr": "L",
+                "de": "L",
+                "es": "L"
+              }
+            },
+            {
+              "value": "M",
+              "label": {
+                "en": "M",
+                "fr": "M",
+                "de": "M",
+                "es": "M"
+              }
+            },
+            {
+              "value": "N",
+              "label": {
+                "en": "N",
+                "fr": "N",
+                "de": "N",
+                "es": "N"
+              }
+            },
+            {
+              "value": "O",
+              "label": {
+                "en": "O",
+                "fr": "O",
+                "de": "O",
+                "es": "O"
+              }
+            },
+            {
+              "value": "P",
+              "label": {
+                "en": "P",
+                "fr": "P",
+                "de": "P",
+                "es": "P"
+              }
+            }
+          ]
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "unit",
+          "type": "select",
+          "label": {
+            "en": "Unit (optional)",
+            "fr": "Unité (facultatif)",
+            "de": "Einheit (optional)",
+            "es": "Unidad (opcional)"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "1",
+              "label": {
+                "en": "1",
+                "fr": "1",
+                "de": "1",
+                "es": "1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "2",
+                "fr": "2",
+                "de": "2",
+                "es": "2"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "3",
+                "fr": "3",
+                "de": "3",
+                "es": "3"
+              }
+            },
+            {
+              "value": "4",
+              "label": {
+                "en": "4",
+                "fr": "4",
+                "de": "4",
+                "es": "4"
+              }
+            },
+            {
+              "value": "5",
+              "label": {
+                "en": "5",
+                "fr": "5",
+                "de": "5",
+                "es": "5"
+              }
+            },
+            {
+              "value": "6",
+              "label": {
+                "en": "6",
+                "fr": "6",
+                "de": "6",
+                "es": "6"
+              }
+            },
+            {
+              "value": "7",
+              "label": {
+                "en": "7",
+                "fr": "7",
+                "de": "7",
+                "es": "7"
+              }
+            },
+            {
+              "value": "8",
+              "label": {
+                "en": "8",
+                "fr": "8",
+                "de": "8",
+                "es": "8"
+              }
+            },
+            {
+              "value": "9",
+              "label": {
+                "en": "9",
+                "fr": "9",
+                "de": "9",
+                "es": "9"
+              }
+            },
+            {
+              "value": "10",
+              "label": {
+                "en": "10",
+                "fr": "10",
+                "de": "10",
+                "es": "10"
+              }
+            },
+            {
+              "value": "11",
+              "label": {
+                "en": "11",
+                "fr": "11",
+                "de": "11",
+                "es": "11"
+              }
+            },
+            {
+              "value": "12",
+              "label": {
+                "en": "12",
+                "fr": "12",
+                "de": "12",
+                "es": "12"
+              }
+            },
+            {
+              "value": "13",
+              "label": {
+                "en": "13",
+                "fr": "13",
+                "de": "13",
+                "es": "13"
+              }
+            },
+            {
+              "value": "14",
+              "label": {
+                "en": "14",
+                "fr": "14",
+                "de": "14",
+                "es": "14"
+              }
+            },
+            {
+              "value": "15",
+              "label": {
+                "en": "15",
+                "fr": "15",
+                "de": "15",
+                "es": "15"
+              }
+            },
+            {
+              "value": "16",
+              "label": {
+                "en": "16",
+                "fr": "16",
+                "de": "16",
+                "es": "16"
+              }
+            }
+          ]
+        },
+        {
+          "key": "function",
+          "type": "select",
+          "label": {
+            "en": "Command (optional)",
+            "fr": "Commande (facultatif)",
+            "de": "Befehl (optional)",
+            "es": "Comando (opcional)"
+          },
+          "options": [
+            {
+              "value": "on",
+              "label": {
+                "en": "On",
+                "fr": "Allumer",
+                "de": "An",
+                "es": "Encender"
+              }
+            },
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Éteindre",
+                "de": "Aus",
+                "es": "Apagar"
+              }
+            },
+            {
+              "value": "dim",
+              "label": {
+                "en": "Dim",
+                "fr": "Baisser",
+                "de": "Dunkler",
+                "es": "Atenuar"
+              }
+            },
+            {
+              "value": "bright",
+              "label": {
+                "en": "Bright",
+                "fr": "Augmenter",
+                "de": "Heller",
+                "es": "Aumentar"
+              }
+            },
+            {
+              "value": "all_lights_on",
+              "label": {
+                "en": "All lights on",
+                "fr": "Toutes les lumières allumées",
+                "de": "Alle Lichter an",
+                "es": "Todas las luces encendidas"
+              }
+            },
+            {
+              "value": "all_lights_off",
+              "label": {
+                "en": "All lights off",
+                "fr": "Toutes les lumières éteintes",
+                "de": "Alle Lichter aus",
+                "es": "Todas las luces apagadas"
+              }
+            },
+            {
+              "value": "all_units_off",
+              "label": {
+                "en": "All units off",
+                "fr": "Tous les modules éteints",
+                "de": "Alle Module aus",
+                "es": "Todos los módulos apagados"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "address",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Address",
+            "fr": "Adresse",
+            "de": "Adresse",
+            "es": "Dirección"
+          }
+        },
+        {
+          "key": "house",
+          "type": "string",
+          "label": {
+            "en": "House code",
+            "fr": "Code maison",
+            "de": "Hauscode",
+            "es": "Código de casa"
+          }
+        },
+        {
+          "key": "unit",
+          "type": "string",
+          "label": {
+            "en": "Unit",
+            "fr": "Unité",
+            "de": "Einheit",
+            "es": "Unidad"
+          }
+        },
+        {
+          "key": "function",
+          "type": "string",
+          "label": {
+            "en": "Command",
+            "fr": "Commande",
+            "de": "Befehl",
+            "es": "Comando"
+          }
+        },
+        {
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Received by (pl or rf)",
+            "fr": "Reçue par (pl ou rf)",
+            "de": "Empfangen über (pl oder rf)",
+            "es": "Recibido por (pl o rf)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "security_remote_pressed",
+      "label": {
+        "en": "X10 security remote pressed",
+        "fr": "Télécommande de sécurité X10 appuyée",
+        "de": "X10-Sicherheitsfernbedienung gedrückt",
+        "es": "Mando de seguridad X10 pulsado"
+      },
+      "description": {
+        "en": "A key of an X10 security remote (KR10A, KR15A) or console (SH624) was pressed.",
+        "fr": "Une touche d'une télécommande de sécurité X10 (KR10A, KR15A) ou d'une console (SH624) a été appuyée.",
+        "de": "Eine Taste einer X10-Sicherheitsfernbedienung (KR10A, KR15A) oder Konsole (SH624) wurde gedrückt.",
+        "es": "Se ha pulsado una tecla de un mando de seguridad X10 (KR10A, KR15A) o de una consola (SH624)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Remote (optional)",
+            "fr": "Télécommande (facultatif)",
+            "de": "Fernbedienung (optional)",
+            "es": "Mando (opcional)"
+          }
+        },
+        {
+          "key": "key",
+          "type": "select",
+          "label": {
+            "en": "Key (optional)",
+            "fr": "Touche (facultatif)",
+            "de": "Taste (optional)",
+            "es": "Tecla (opcional)"
+          },
+          "options": [
+            {
+              "value": "arm_away",
+              "label": {
+                "en": "Arm (away)",
+                "fr": "Armer (absent)",
+                "de": "Scharf (abwesend)",
+                "es": "Armar (ausente)"
+              }
+            },
+            {
+              "value": "arm_home",
+              "label": {
+                "en": "Arm (home)",
+                "fr": "Armer (présent)",
+                "de": "Scharf (zu Hause)",
+                "es": "Armar (en casa)"
+              }
+            },
+            {
+              "value": "disarm",
+              "label": {
+                "en": "Disarm",
+                "fr": "Désarmer",
+                "de": "Unscharf",
+                "es": "Desarmar"
+              }
+            },
+            {
+              "value": "lights_on",
+              "label": {
+                "en": "Lights on",
+                "fr": "Lumières allumées",
+                "de": "Licht an",
+                "es": "Luces encendidas"
+              }
+            },
+            {
+              "value": "lights_off",
+              "label": {
+                "en": "Lights off",
+                "fr": "Lumières éteintes",
+                "de": "Licht aus",
+                "es": "Luces apagadas"
+              }
+            },
+            {
+              "value": "panic",
+              "label": {
+                "en": "Panic",
+                "fr": "Panique",
+                "de": "Panik",
+                "es": "Pánico"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "device_name",
+          "type": "string",
+          "label": {
+            "en": "Device name",
+            "fr": "Nom de l'appareil",
+            "de": "Gerätename",
+            "es": "Nombre del dispositivo"
+          }
+        },
+        {
+          "key": "key",
+          "type": "string",
+          "label": {
+            "en": "Key",
+            "fr": "Touche",
+            "de": "Taste",
+            "es": "Tecla"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
+      "key": "send_command",
+      "label": {
+        "en": "Send an X10 command",
+        "fr": "Envoyer une commande X10",
+        "de": "X10-Befehl senden",
+        "es": "Enviar un comando X10"
+      },
       "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+        "en": "Any X10 command to any address: a module not declared, a few dim steps, or a whole house code off.",
+        "fr": "Toute commande X10 vers toute adresse : module non déclaré, quelques crans de variation, ou tout un code maison éteint.",
+        "de": "Jeder X10-Befehl an jede Adresse: nicht eingetragenes Modul, einige Dimmstufen oder ein ganzer Hauscode aus.",
+        "es": "Cualquier comando X10 a cualquier dirección: módulo no declarado, algunos pasos de atenuación o todo un código de casa apagado."
       },
       "timeout_seconds": 15,
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
-      "outputs": [
+          "key": "address",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Address",
+            "fr": "Adresse",
+            "de": "Adresse",
+            "es": "Dirección"
+          },
+          "description": {
+            "en": "A module (A1 to P16), or a house code alone (A to P) for the \"all\" commands.",
+            "fr": "Un module (A1 à P16), ou un code maison seul (A à P) pour les commandes « toutes ».",
+            "de": "Ein Modul (A1 bis P16) oder nur ein Hauscode (A bis P) für die „Alle“-Befehle.",
+            "es": "Un módulo (A1 a P16), o solo un código de casa (A a P) para los comandos «todos»."
+          },
+          "placeholder": {
+            "en": "e.g. A1",
+            "fr": "ex. A1",
+            "de": "z. B. A1",
+            "es": "p. ej. A1"
+          }
+        },
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "command",
+          "type": "select",
+          "required": true,
+          "label": {
+            "en": "Command",
+            "fr": "Commande",
+            "de": "Befehl",
+            "es": "Comando"
+          },
+          "options": [
+            {
+              "value": "on",
+              "label": {
+                "en": "On",
+                "fr": "Allumer",
+                "de": "An",
+                "es": "Encender"
+              }
+            },
+            {
+              "value": "off",
+              "label": {
+                "en": "Off",
+                "fr": "Éteindre",
+                "de": "Aus",
+                "es": "Apagar"
+              }
+            },
+            {
+              "value": "dim",
+              "label": {
+                "en": "Dim by steps",
+                "fr": "Baisser de quelques crans",
+                "de": "Um Stufen dunkler",
+                "es": "Atenuar por pasos"
+              }
+            },
+            {
+              "value": "bright",
+              "label": {
+                "en": "Brighten by steps",
+                "fr": "Augmenter de quelques crans",
+                "de": "Um Stufen heller",
+                "es": "Aumentar por pasos"
+              }
+            },
+            {
+              "value": "xdim",
+              "label": {
+                "en": "Set the level (extended dim)",
+                "fr": "Régler le niveau (variation étendue)",
+                "de": "Stufe setzen (erweitertes Dimmen)",
+                "es": "Fijar el nivel (atenuación extendida)"
+              }
+            },
+            {
+              "value": "all_lights_on",
+              "label": {
+                "en": "All lights on",
+                "fr": "Toutes les lumières allumées",
+                "de": "Alle Lichter an",
+                "es": "Todas las luces encendidas"
+              }
+            },
+            {
+              "value": "all_lights_off",
+              "label": {
+                "en": "All lights off",
+                "fr": "Toutes les lumières éteintes",
+                "de": "Alle Lichter aus",
+                "es": "Todas las luces apagadas"
+              }
+            },
+            {
+              "value": "all_units_off",
+              "label": {
+                "en": "All units off",
+                "fr": "Tous les modules éteints",
+                "de": "Alle Module aus",
+                "es": "Todos los módulos apagados"
+              }
+            }
+          ]
+        },
+        {
+          "key": "steps",
+          "type": "number",
+          "required": false,
+          "min": 1,
+          "max": 31,
+          "label": {
+            "en": "Steps (dim, bright)",
+            "fr": "Crans (baisser, augmenter)",
+            "de": "Stufen (dunkler, heller)",
+            "es": "Pasos (atenuar, aumentar)"
+          },
+          "description": {
+            "en": "Empty: one step. A standard lamp goes from full to off in about 22 steps.",
+            "fr": "Vide : un cran. Une lampe standard passe du plein à éteint en 22 crans environ.",
+            "de": "Leer: eine Stufe. Eine Standardlampe geht in etwa 22 Stufen von voll auf aus.",
+            "es": "Vacío: un paso. Una lámpara estándar pasa de plena a apagada en unos 22 pasos."
+          }
+        },
+        {
+          "key": "brightness",
+          "type": "number",
+          "required": false,
+          "min": 0,
+          "max": 100,
+          "label": {
+            "en": "Level in % (extended dim)",
+            "fr": "Niveau en % (variation étendue)",
+            "de": "Stufe in % (erweitertes Dimmen)",
+            "es": "Nivel en % (atenuación extendida)"
+          },
+          "description": {
+            "en": "Empty: 100 %. Only LM14A and two-way modules understand it.",
+            "fr": "Vide : 100 %. Seuls les LM14A et modules bidirectionnels la comprennent.",
+            "de": "Leer: 100 %. Nur LM14A und Zwei-Wege-Module verstehen das.",
+            "es": "Vacío: 100 %. Solo los LM14A y los módulos bidireccionales lo entienden."
+          }
+        },
+        {
+          "key": "protocol",
+          "type": "select",
+          "required": false,
+          "label": {
+            "en": "Sent by (optional)",
+            "fr": "Émise par (facultatif)",
+            "de": "Gesendet über (optional)",
+            "es": "Enviado por (opcional)"
+          },
+          "options": [
+            {
+              "value": "pl",
+              "label": {
+                "en": "Power line (default)",
+                "fr": "Courant porteur (par défaut)",
+                "de": "Stromleitung (Standard)",
+                "es": "Corriente portadora (por defecto)"
+              }
+            },
+            {
+              "value": "rf",
+              "label": {
+                "en": "Radio (RF)",
+                "fr": "Radio (RF)",
+                "de": "Funk (RF)",
+                "es": "Radio (RF)"
+              }
+            }
+          ]
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "x10",
+      "label": {
+        "en": "X10",
+        "fr": "X10",
+        "de": "X10",
+        "es": "X10"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "mochad online, X10 modules on, sensors and an \"All lights off\" button.",
+        "fr": "mochad en ligne, modules X10 allumés, détecteurs et bouton « Tout éteindre ».",
+        "de": "mochad online, eingeschaltete X10-Module, Melder und eine Taste „Alles Licht aus“.",
+        "es": "mochad en línea, módulos X10 encendidos, detectores y botón «Apagar todo»."
+      },
+      "icon": "zap",
+      "action_timeout_seconds": 15,
+      "settings": [
+        {
+          "key": "devices",
+          "type": "multi_select",
+          "source": "devices",
+          "required": false,
+          "label": {
+            "en": "Devices shown",
+            "fr": "Appareils affichés",
+            "de": "Angezeigte Geräte",
+            "es": "Dispositivos mostrados"
+          },
+          "description": {
+            "en": "Empty: the devices you added, else every X10 device (10 rows at most).",
+            "fr": "Vide : les appareils ajoutés, sinon tous les appareils X10 (10 lignes au plus).",
+            "de": "Leer: die hinzugefügten Geräte, sonst alle X10-Geräte (höchstens 10 Zeilen).",
+            "es": "Vacío: los dispositivos añadidos, si no todos los dispositivos X10 (10 filas como máximo)."
+          }
+        },
+        {
+          "key": "hide_buttons",
+          "type": "boolean",
+          "required": false,
+          "label": {
+            "en": "Hide the \"All lights off\" buttons",
+            "fr": "Masquer les boutons « Tout éteindre »",
+            "de": "Tasten „Alles Licht aus“ ausblenden",
+            "es": "Ocultar los botones «Apagar todo»"
+          }
+        }
+      ]
     }
   ]
 }
